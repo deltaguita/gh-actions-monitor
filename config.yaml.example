@@ -1,0 +1,35 @@
+# GitHub Actions Telegram Bot Configuration
+# Copy this file to .env and fill in your values
+
+# =============================================================================
+# TELEGRAM CONFIGURATION
+# =============================================================================
+# Get your bot token from @BotFather on Telegram
+# 1. Start a chat with @BotFather
+# 2. Send /newbot and follow the instructions
+# 3. Copy the token provided
+BOT_TOKEN=your_telegram_bot_token_from_botfather
+
+# Your Telegram chat ID where notifications will be sent
+# To get your chat ID:
+# 1. Start a chat with @userinfobot on Telegram
+# 2. It will reply with your chat ID
+CHAT_ID=your_telegram_chat_id
+
+# =============================================================================
+# GITHUB CONFIGURATION
+# =============================================================================
+# GitHub Personal Access Token with 'actions:read' scope
+# Create at: https://github.com/settings/tokens
+# Required scope: repo (for private repos) or public_repo (for public repos)
+GITHUB_TOKEN=your_github_pat_actions_read_scope
+
+# Your GitHub username (used to filter workflows you triggered)
+GITHUB_USERNAME=your_github_username
+
+# =============================================================================
+# REPOSITORIES TO MONITOR
+# =============================================================================
+# Comma-separated list of repositories to monitor (3-10 repos recommended)
+# Format: owner/repo1,owner/repo2,owner/repo3
+REPOS=owner/repo1,owner/repo2,owner/repo3

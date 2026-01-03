@@ -1,0 +1,45 @@
+[Unit]
+Description=GitHub Actions Telegram Bot
+Documentation=https://github.com/your-username/gh-actions-telegram-bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+
+# Working directory (adjust to your installation path)
+WorkingDirectory=/home/pi/gh-actions-telegram-bot
+
+# Environment file
+EnvironmentFile=/home/pi/gh-actions-telegram-bot/.env
+
+# Start command
+ExecStart=/usr/bin/python3 /home/pi/gh-actions-telegram-bot/main.py --log /var/log/gh-bot/gh-bot.log
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Stop timeout
+TimeoutStopSec=30
+
+# Resource limits (Pi-optimized)
+MemoryMax=50M
+CPUQuota=25%
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/log/gh-bot
+PrivateTmp=true
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gh-bot
+
+[Install]
+WantedBy=multi-user.target
