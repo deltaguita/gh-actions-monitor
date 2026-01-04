@@ -49,8 +49,8 @@ class ConfigError(Exception):
 class ConfigLoader:
     """Loads and validates configuration from environment variables and .env file."""
     
-    # Required environment variables
-    REQUIRED_VARS = ["BOT_TOKEN", "CHAT_ID", "GITHUB_TOKEN", "GITHUB_USERNAME", "REPOS"]
+    # Required environment variables (GITHUB_TOKEN is optional if gh CLI is authenticated)
+    REQUIRED_VARS = ["BOT_TOKEN", "CHAT_ID", "GITHUB_USERNAME", "REPOS"]
     
     # Regex pattern for valid repository format: owner/repo
     REPO_PATTERN = re.compile(r'^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$')
@@ -98,7 +98,7 @@ class ConfigLoader:
         return Config(
             bot_token=env["BOT_TOKEN"],
             chat_id=env["CHAT_ID"],
-            github_token=env["GITHUB_TOKEN"],
+            github_token=env.get("GITHUB_TOKEN", ""),  # Optional, gh CLI can use its own auth
             github_username=env["GITHUB_USERNAME"],
             repos=repos
         )
