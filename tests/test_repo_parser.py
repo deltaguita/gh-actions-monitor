@@ -2,8 +2,8 @@
 Repository parsing tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 4: 儲存庫解析往返
-Property 5: 無效儲存庫過濾
+Property 4: Repository parsing roundtrip
+Property 5: Invalid repository filtering
 """
 import pytest
 from hypothesis import given, strategies as st, settings, assume
@@ -72,14 +72,14 @@ class TestRepoParserUnit:
 class TestRepoParserProperties:
     """Property-based tests for repository parsing."""
     
-    # Feature: gh-actions-telegram-bot, Property 4: 儲存庫解析往返
+    # Feature: gh-actions-telegram-bot, Property 4: Repository parsing roundtrip
     @given(repos=st.lists(valid_repo, min_size=1, max_size=10, unique=True))
     @settings(max_examples=100)
     def test_repo_parsing_roundtrip(self, repos):
         """
-        Property 4: 儲存庫解析往返
-        對於任何有效的 "owner/repo" 格式儲存庫列表，將其轉換為逗號分隔字串後再解析，
-        應該得到與原始列表相同的結果。
+        Property 4: Repository parsing roundtrip
+        For any valid "owner/repo" format repository list, converting to comma-separated
+        string and parsing back should produce the same result as the original list.
         Validates: Requirements 2.1
         """
         # Filter out any repos that might not match the pattern
@@ -91,7 +91,7 @@ class TestRepoParserProperties:
         
         assert parsed == valid_repos
     
-    # Feature: gh-actions-telegram-bot, Property 5: 無效儲存庫過濾
+    # Feature: gh-actions-telegram-bot, Property 5: Invalid repository filtering
     @given(
         valid=st.lists(valid_repo, min_size=1, max_size=5, unique=True),
         invalid=st.lists(
@@ -104,9 +104,9 @@ class TestRepoParserProperties:
     @settings(max_examples=100)
     def test_invalid_repo_filtering(self, valid, invalid):
         """
-        Property 5: 無效儲存庫過濾
-        對於任何包含有效和無效格式儲存庫的混合列表，validate_repos 應該只返回有效格式的儲存庫，
-        且返回列表的長度應該小於或等於輸入列表的長度。
+        Property 5: Invalid repository filtering
+        For any mixed list containing valid and invalid format repositories, validate_repos
+        should only return valid format repositories, and result length should be <= input length.
         Validates: Requirements 2.2, 2.3
         """
         # Filter valid repos to ensure they match the pattern

@@ -34,8 +34,8 @@ class Config:
     github_username: str
     repos: List[str]
     log_file: str = "/var/log/gh-bot.log"
-    discovery_interval: int = 10  # seconds (發現新 run)
-    monitor_interval: int = 3     # seconds (更新狀態)
+    discovery_interval: int = 30  # seconds (discover new runs)
+    monitor_interval: int = 10    # seconds (update status)
     max_active_runs: int = 20
     min_repos: int = 1
     max_repos: int = 10

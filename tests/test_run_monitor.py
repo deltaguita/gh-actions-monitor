@@ -2,9 +2,9 @@
 Run monitoring tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 7: 活躍執行儲存完整性
-Property 8: 最大執行限制
-Property 11: 執行完成清理
+Property 7: Active run storage integrity
+Property 8: Maximum run limit
+Property 11: Run completion cleanup
 """
 import pytest
 from hypothesis import given, strategies as st, settings
@@ -120,7 +120,7 @@ class TestRunMonitorState:
 class TestRunMonitorProperties:
     """Property-based tests for RunMonitor."""
     
-    # Feature: gh-actions-telegram-bot, Property 7: 活躍執行儲存完整性
+    # Feature: gh-actions-telegram-bot, Property 7: Active run storage integrity
     @given(
         run_id=st.integers(min_value=1, max_value=10**12),
         message_id=st.integers(min_value=1, max_value=10**9),
@@ -131,9 +131,9 @@ class TestRunMonitorProperties:
     @settings(max_examples=100)
     def test_active_run_storage_integrity(self, run_id, message_id, repo, workflow, branch):
         """
-        Property 7: 活躍執行儲存完整性
-        對於任何新發現的執行，儲存到 active_runs 後，應該能夠透過 run_id 
-        檢索到完整的執行資訊（message_id、repo、workflow、branch）。
+        Property 7: Active run storage integrity
+        For any newly discovered run, after storing in active_runs, it should be retrievable
+        by run_id with complete run info (message_id, repo, workflow, branch).
         Validates: Requirements 3.5
         """
         active_runs = {}
@@ -159,7 +159,7 @@ class TestRunMonitorProperties:
         assert retrieved.workflow == workflow
         assert retrieved.branch == branch
     
-    # Feature: gh-actions-telegram-bot, Property 8: 最大執行限制
+    # Feature: gh-actions-telegram-bot, Property 8: Maximum run limit
     @given(
         num_runs=st.integers(min_value=0, max_value=30),
         max_active_runs=st.integers(min_value=1, max_value=20)
@@ -167,8 +167,8 @@ class TestRunMonitorProperties:
     @settings(max_examples=100)
     def test_max_active_runs_limit(self, num_runs, max_active_runs):
         """
-        Property 8: 最大執行限制
-        對於任何活躍執行集合，active_runs 的大小應該永遠不超過 max_active_runs。
+        Property 8: Maximum run limit
+        For any active run set, active_runs size should never exceed max_active_runs.
         Validates: Requirements 3.6
         """
         active_runs = {}
@@ -182,7 +182,7 @@ class TestRunMonitorProperties:
         # Verify limit is respected
         assert len(active_runs) <= max_active_runs
     
-    # Feature: gh-actions-telegram-bot, Property 11: 執行完成清理
+    # Feature: gh-actions-telegram-bot, Property 11: Run completion cleanup
     @given(
         run_ids=st.lists(st.integers(min_value=1, max_value=10**9), min_size=1, max_size=20, unique=True),
         completed_index=st.integers(min_value=0)
@@ -190,9 +190,9 @@ class TestRunMonitorProperties:
     @settings(max_examples=100)
     def test_completed_run_cleanup(self, run_ids, completed_index):
         """
-        Property 11: 執行完成清理
-        對於任何狀態為 "completed" 的執行，處理完成後應該從 active_runs 中移除，
-        且 active_runs 中不應該存在該 run_id。
+        Property 11: Run completion cleanup
+        For any run with status "completed", after processing it should be removed from
+        active_runs, and the run_id should no longer exist in active_runs.
         Validates: Requirements 5.4
         """
         active_runs = {}
@@ -220,7 +220,7 @@ class TestRunMonitorProperties:
     def test_get_active_run_ids(self, run_ids):
         """
         Property: get_active_run_ids returns all stored run IDs
-        獲取活躍執行 ID 集合應該返回所有已儲存的 run_id。
+        Getting active run ID set should return all stored run_ids.
         Validates: Requirements 3.5
         """
         active_runs = {}

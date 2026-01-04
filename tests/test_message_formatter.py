@@ -2,12 +2,12 @@
 Message formatting tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 9: 訊息格式化完整性
-Property 10: 完成狀態 Emoji 正確性
+Property 9: Message formatting completeness
+Property 10: Completion status emoji correctness
 """
 import pytest
 import html
-from hypothesis import given, strategies as st, settings, assume
+from hypothesis import given, strategies as st, settings, assume, HealthCheck
 from pathlib import Path
 
 import sys
@@ -135,7 +135,7 @@ class TestMessageFormatterUnit:
 class TestMessageFormatterProperties:
     """Property-based tests for MessageFormatter."""
     
-    # Feature: gh-actions-telegram-bot, Property 9: 訊息格式化完整性
+    # Feature: gh-actions-telegram-bot, Property 9: Message formatting completeness
     @given(
         workflow=valid_text,
         branch=valid_text,
@@ -145,9 +145,9 @@ class TestMessageFormatterProperties:
     @settings(max_examples=100)
     def test_message_formatting_completeness(self, workflow, branch, repo, run_id):
         """
-        Property 9: 訊息格式化完整性
-        對於任何有效的執行資訊，格式化後的 Telegram 訊息應該包含：
-        workflow 名稱、branch 名稱、repo 名稱、狀態和 html_url。
+        Property 9: Message formatting completeness
+        For any valid run info, the formatted Telegram message should contain:
+        workflow name, branch name, repo name, status, and html_url.
         Validates: Requirements 4.1, 4.5
         """
         assume(len(workflow.strip()) > 0)
@@ -191,14 +191,14 @@ class TestMessageFormatterProperties:
         assert "completed" in message
         assert "success" in message
     
-    # Feature: gh-actions-telegram-bot, Property 10: 完成狀態 Emoji 正確性
+    # Feature: gh-actions-telegram-bot, Property 10: Completion status emoji correctness
     @given(conclusion=st.sampled_from(["success", "failure", "cancelled", "timed_out", "skipped", None]))
     @settings(max_examples=100)
     def test_completion_emoji_correctness(self, conclusion):
         """
-        Property 10: 完成狀態 Emoji 正確性
-        對於任何完成的執行，如果 conclusion 為 "success"，格式化訊息應該包含 ✅；
-        如果 conclusion 為 "failure" 或 "cancelled"，格式化訊息應該包含 ❌。
+        Property 10: Completion status emoji correctness
+        For any completed run, if conclusion is "success", the formatted message should contain ✅;
+        if conclusion is "failure" or "cancelled", the formatted message should contain ❌.
         Validates: Requirements 4.6, 4.7
         """
         run_info = make_run_info(
@@ -220,13 +220,16 @@ class TestMessageFormatterProperties:
             assert "📊" in message
     
     @given(
-        text=st.text(min_size=1, max_size=100).filter(lambda x: any(c in x for c in '<>&"\''))
+        text=st.text(min_size=1, max_size=100, alphabet=st.characters(
+            whitelist_categories=('L', 'N', 'P', 'S'),
+            whitelist_characters='<>&"\''
+        )).filter(lambda x: any(c in x for c in '<>&"\''))
     )
-    @settings(max_examples=100)
+    @settings(max_examples=100, suppress_health_check=[HealthCheck.filter_too_much])
     def test_html_escaping_property(self, text):
         """
         Property: HTML special characters are always escaped
-        對於任何包含 HTML 特殊字符的文本，格式化後應該正確轉義。
+        For any text containing HTML special characters, the formatted output should be properly escaped.
         Validates: Requirements 4.2
         """
         run_info = make_run_info(workflow=text)

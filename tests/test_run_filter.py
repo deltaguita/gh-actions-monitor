@@ -2,7 +2,7 @@
 Run filtering tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 6: 使用者觸發過濾
+Property 6: User trigger filtering
 """
 import pytest
 from hypothesis import given, strategies as st, settings, assume
@@ -111,7 +111,7 @@ class TestRunFilterUnit:
 class TestRunFilterProperties:
     """Property-based tests for run filtering."""
     
-    # Feature: gh-actions-telegram-bot, Property 6: 使用者觸發過濾
+    # Feature: gh-actions-telegram-bot, Property 6: User trigger filtering
     @given(
         target_user=valid_username,
         other_users=st.lists(valid_username, min_size=0, max_size=10),
@@ -121,9 +121,9 @@ class TestRunFilterProperties:
     @settings(max_examples=100)
     def test_user_trigger_filtering(self, target_user, other_users, num_target_runs, num_other_runs):
         """
-        Property 6: 使用者觸發過濾
-        對於任何工作流程執行列表和目標使用者名稱，過濾後的結果應該只包含
-        triggeringActor.login 與目標使用者名稱匹配的執行。
+        Property 6: User trigger filtering
+        For any workflow run list and target username, filtered results should only contain
+        runs where triggeringActor.login matches the target username.
         Validates: Requirements 3.3
         """
         # Filter out target_user from other_users to avoid confusion
@@ -171,7 +171,7 @@ class TestRunFilterProperties:
     def test_filter_result_subset(self, runs, target_user):
         """
         Property: Filtered result is always a subset of input
-        過濾後的結果應該是輸入列表的子集。
+        The filtered result should be a subset of the input list.
         Validates: Requirements 3.3
         """
         result = GitHubClient.filter_runs_by_user(runs, target_user)
@@ -199,7 +199,7 @@ class TestRunFilterProperties:
     def test_filter_idempotent(self, runs, target_user):
         """
         Property: Filtering is idempotent
-        對同一列表過濾兩次應該得到相同的結果。
+        Filtering the same list twice should produce the same result.
         Validates: Requirements 3.3
         """
         result1 = GitHubClient.filter_runs_by_user(runs, target_user)

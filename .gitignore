@@ -26,5 +26,5 @@ htmlcov/
 # Logs
 *.log
 
-# Kiro specs (optional - remove if you want to track)
-# .kiro/
+# Kiro specs
+.kiro/

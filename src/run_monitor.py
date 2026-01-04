@@ -110,6 +110,20 @@ class RunMonitor:
         
         # Flag for shutdown
         self._shutting_down = False
+        
+        # Dynamic monitor interval (can be adjusted by rate limiter)
+        self._monitor_interval = config.monitor_interval
+    
+    def update_interval(self, interval: int) -> None:
+        """
+        Update the monitor interval dynamically.
+        
+        Args:
+            interval: New monitor interval in seconds
+        """
+        old_interval = self._monitor_interval
+        self._monitor_interval = interval
+        logger.debug(f"Monitor interval updated: {old_interval}s → {interval}s")
     
     @property
     def active_run_count(self) -> int:
@@ -277,7 +291,7 @@ class RunMonitor:
                 
                 # Only sleep if not completed
                 if not completed:
-                    await asyncio.sleep(self.config.monitor_interval)
+                    await asyncio.sleep(self._monitor_interval)
                 
         except asyncio.CancelledError:
             logger.info(f"Monitoring task for run {run_id} cancelled")

@@ -2,9 +2,9 @@
 Configuration loading tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 1: 配置載入一致性
-Property 2: 缺失配置錯誤處理
-Property 3: 儲存庫數量限制
+Property 1: Config loading consistency
+Property 2: Missing config error handling
+Property 3: Repository count limits
 """
 import pytest
 import tempfile
@@ -127,7 +127,7 @@ class TestConfigLoaderProperties:
     valid_chat_id = st.integers(min_value=1, max_value=10**12).map(str)
     valid_username = st.text(min_size=1, max_size=39, alphabet=st.characters(whitelist_categories=('L', 'N'), whitelist_characters='-'))
     
-    # Feature: gh-actions-telegram-bot, Property 1: 配置載入一致性
+    # Feature: gh-actions-telegram-bot, Property 1: Config loading consistency
     @given(
         bot_token=valid_token,
         chat_id=valid_chat_id,
@@ -137,9 +137,9 @@ class TestConfigLoaderProperties:
     @settings(max_examples=100)
     def test_config_loading_consistency(self, bot_token, chat_id, github_token, github_username):
         """
-        Property 1: 配置載入一致性
-        對於任何有效的環境變數配置，ConfigLoader 應該正確載入所有配置值，
-        且載入的值應該與原始值完全匹配。
+        Property 1: Config loading consistency
+        For any valid environment variable configuration, ConfigLoader should correctly
+        load all config values, and loaded values should exactly match the original values.
         Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5
         """
         assume(len(bot_token.strip()) > 0)
@@ -165,14 +165,14 @@ class TestConfigLoaderProperties:
         assert config.github_token == github_token
         assert config.github_username == github_username
     
-    # Feature: gh-actions-telegram-bot, Property 2: 缺失配置錯誤處理
+    # Feature: gh-actions-telegram-bot, Property 2: Missing config error handling
     @given(missing_var=st.sampled_from(ConfigLoader.REQUIRED_VARS))
     @settings(max_examples=100, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_missing_config_error_handling(self, missing_var):
         """
-        Property 2: 缺失配置錯誤處理
-        對於任何缺失必要環境變數的配置，ConfigLoader.load() 應該拋出 ConfigError 異常，
-        且異常訊息應該包含缺失變數的名稱。
+        Property 2: Missing config error handling
+        For any configuration missing required environment variables, ConfigLoader.load()
+        should raise ConfigError, and the error message should contain the missing variable name.
         Validates: Requirements 1.7
         """
         env_vars = get_sample_env_vars()
@@ -183,14 +183,14 @@ class TestConfigLoaderProperties:
         
         assert missing_var in str(exc_info.value)
     
-    # Feature: gh-actions-telegram-bot, Property 3: 儲存庫數量限制
+    # Feature: gh-actions-telegram-bot, Property 3: Repository count limits
     @given(num_repos=st.integers(min_value=0, max_value=15))
     @settings(max_examples=100, suppress_health_check=[HealthCheck.function_scoped_fixture])
     def test_repo_count_limits(self, num_repos):
         """
-        Property 3: 儲存庫數量限制
-        對於任何 REPOS 配置，如果儲存庫數量少於 1 個或超過 10 個，
-        ConfigLoader 應該拋出 ConfigError 異常。
+        Property 3: Repository count limits
+        For any REPOS configuration, if the repository count is less than 1 or more than 10,
+        ConfigLoader should raise ConfigError.
         Validates: Requirements 1.8
         """
         env_vars = get_sample_env_vars()

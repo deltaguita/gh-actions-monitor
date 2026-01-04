@@ -2,6 +2,7 @@
 Discovery loop module for GitHub Actions Telegram Bot.
 
 Polls configured repositories for new in-progress workflow runs.
+Supports adaptive rate limiting based on GitHub API usage.
 """
 import asyncio
 import logging
@@ -19,8 +20,11 @@ class DiscoveryLoop:
     """
     Main discovery loop that polls repositories for new workflow runs.
     
-    Runs every discovery_interval seconds (default 10s) and checks each
-    configured repository for in-progress runs triggered by the configured user.
+    Runs every discovery_interval seconds and checks each configured repository
+    for in-progress runs triggered by the configured user.
+    
+    Supports adaptive rate limiting - intervals automatically adjust based on
+    GitHub API usage to avoid hitting rate limits.
     """
     
     def __init__(
@@ -46,6 +50,35 @@ class DiscoveryLoop:
         
         self._running = False
         self._task = None
+        
+        # Dynamic intervals (can be adjusted by rate limiter)
+        self._discovery_interval = config.discovery_interval
+        self._monitor_interval = config.monitor_interval
+        
+        # Set up callback for interval changes
+        self.gh_client.rate_limiter.on_interval_change = self._on_interval_change
+    
+    def _on_interval_change(self, discovery: int, monitor: int) -> None:
+        """
+        Callback when rate limiter adjusts intervals.
+        
+        Args:
+            discovery: New discovery interval in seconds
+            monitor: New monitor interval in seconds
+        """
+        old_discovery = self._discovery_interval
+        old_monitor = self._monitor_interval
+        
+        self._discovery_interval = discovery
+        self._monitor_interval = monitor
+        
+        # Update run monitor's interval
+        self.run_monitor.update_interval(monitor)
+        
+        logger.info(
+            f"Intervals adjusted: discovery {old_discovery}s→{discovery}s, "
+            f"monitor {old_monitor}s→{monitor}s"
+        )
     
     async def start(self) -> None:
         """Start the discovery loop."""
@@ -54,8 +87,14 @@ class DiscoveryLoop:
             return
         
         self._running = True
+        
+        # Initial rate limit check
+        await self.gh_client.check_rate_limit()
+        rate_info = self.gh_client.rate_limiter.rate_limit
+        logger.info(f"Initial {self.gh_client.rate_limiter.get_status_message()}")
+        
         self._task = asyncio.create_task(self._run_loop())
-        logger.info(f"Discovery loop started (interval: {self.config.discovery_interval}s)")
+        logger.info(f"Discovery loop started (interval: {self._discovery_interval}s)")
     
     async def stop(self) -> None:
         """Stop the discovery loop."""
@@ -75,8 +114,24 @@ class DiscoveryLoop:
         """Main loop that runs discovery cycles."""
         try:
             while self._running:
+                # Periodically check rate limit
+                if self.gh_client.rate_limiter.should_check_rate_limit():
+                    await self.gh_client.check_rate_limit()
+                    
+                    # Log warning if approaching limit
+                    rate_info = self.gh_client.rate_limiter.rate_limit
+                    if rate_info.is_critical():
+                        logger.warning(
+                            f"⚠️ Rate limit critical! {rate_info.remaining}/{rate_info.limit} "
+                            f"remaining, resets in {rate_info.seconds_until_reset}s"
+                        )
+                    elif rate_info.is_warning():
+                        logger.warning(
+                            f"Rate limit warning: {rate_info.remaining}/{rate_info.limit} remaining"
+                        )
+                
                 await self._discovery_cycle()
-                await asyncio.sleep(self.config.discovery_interval)
+                await asyncio.sleep(self._discovery_interval)
         except asyncio.CancelledError:
             logger.info("Discovery loop cancelled")
             raise
@@ -133,3 +188,8 @@ class DiscoveryLoop:
     def is_running(self) -> bool:
         """Check if the discovery loop is running."""
         return self._running
+    
+    @property
+    def current_intervals(self) -> tuple:
+        """Get current (discovery, monitor) intervals."""
+        return (self._discovery_interval, self._monitor_interval)

@@ -15,12 +15,166 @@ import asyncio
 import json
 import logging
 import os
-from typing import List, Dict, Any, Optional
-from dataclasses import dataclass
+import time
+from typing import List, Dict, Any, Optional, Tuple, Callable
+from dataclasses import dataclass, field
 
 from .backoff import ExponentialBackoff
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class RateLimitInfo:
+    """GitHub API rate limit information."""
+    limit: int = 5000
+    remaining: int = 5000
+    reset_time: int = 0  # Unix timestamp
+    used: int = 0
+    
+    @property
+    def usage_percent(self) -> float:
+        """Calculate usage percentage."""
+        if self.limit == 0:
+            return 0.0
+        return ((self.limit - self.remaining) / self.limit) * 100
+    
+    @property
+    def seconds_until_reset(self) -> int:
+        """Seconds until rate limit resets."""
+        return max(0, self.reset_time - int(time.time()))
+    
+    def is_critical(self, threshold: float = 90.0) -> bool:
+        """Check if usage is above critical threshold."""
+        return self.usage_percent >= threshold
+    
+    def is_warning(self, threshold: float = 70.0) -> bool:
+        """Check if usage is above warning threshold."""
+        return self.usage_percent >= threshold
+
+
+class AdaptiveRateLimiter:
+    """
+    Adaptive rate limiter that adjusts polling intervals based on API usage.
+    
+    Thresholds:
+    - < 50%: Use fast intervals (discovery: 10s, monitor: 5s)
+    - 50-70%: Use normal intervals (discovery: 30s, monitor: 10s)
+    - 70-90%: Use slow intervals (discovery: 60s, monitor: 20s)
+    - > 90%: Use minimal intervals (discovery: 120s, monitor: 30s)
+    """
+    
+    # Interval presets: (discovery_interval, monitor_interval)
+    # Optimized for 10 repos with multiple workflows per push (5+)
+    FAST = (60, 8)      # idle: 600/hr, +5 runs: 2,100/hr (42%)
+    NORMAL = (90, 12)   # idle: 400/hr, +5 runs: 1,400/hr (28%)
+    SLOW = (120, 20)    # idle: 300/hr, +5 runs: 900/hr (18%)
+    MINIMAL = (180, 30) # idle: 200/hr, +5 runs: 560/hr (11%)
+    
+    def __init__(
+        self,
+        on_interval_change: Optional[Callable[[int, int], None]] = None
+    ):
+        """
+        Initialize adaptive rate limiter.
+        
+        Args:
+            on_interval_change: Callback when intervals change (discovery, monitor)
+        """
+        self.rate_limit = RateLimitInfo()
+        self.current_intervals = self.NORMAL
+        self.on_interval_change = on_interval_change
+        self._last_check_time = 0
+        self._check_interval = 60  # Check rate limit every 60 seconds
+    
+    def update_from_headers(self, headers: Dict[str, str]) -> None:
+        """
+        Update rate limit info from API response headers.
+        
+        Args:
+            headers: Response headers containing rate limit info
+        """
+        try:
+            self.rate_limit = RateLimitInfo(
+                limit=int(headers.get("x-ratelimit-limit", 5000)),
+                remaining=int(headers.get("x-ratelimit-remaining", 5000)),
+                reset_time=int(headers.get("x-ratelimit-reset", 0)),
+                used=int(headers.get("x-ratelimit-used", 0))
+            )
+            self._adjust_intervals()
+        except (ValueError, TypeError) as e:
+            logger.warning(f"Failed to parse rate limit headers: {e}")
+    
+    def update_from_api_response(self, data: Dict[str, Any]) -> None:
+        """
+        Update rate limit info from gh api rate_limit response.
+        
+        Args:
+            data: Response from gh api rate_limit
+        """
+        try:
+            core = data.get("resources", {}).get("core", {})
+            self.rate_limit = RateLimitInfo(
+                limit=core.get("limit", 5000),
+                remaining=core.get("remaining", 5000),
+                reset_time=core.get("reset", 0),
+                used=core.get("used", 0)
+            )
+            self._adjust_intervals()
+        except (ValueError, TypeError, KeyError) as e:
+            logger.warning(f"Failed to parse rate limit response: {e}")
+    
+    def _adjust_intervals(self) -> None:
+        """Adjust polling intervals based on current rate limit usage."""
+        usage = self.rate_limit.usage_percent
+        old_intervals = self.current_intervals
+        
+        if usage < 50:
+            self.current_intervals = self.FAST
+            level = "FAST"
+        elif usage < 70:
+            self.current_intervals = self.NORMAL
+            level = "NORMAL"
+        elif usage < 90:
+            self.current_intervals = self.SLOW
+            level = "SLOW"
+        else:
+            self.current_intervals = self.MINIMAL
+            level = "MINIMAL"
+        
+        if old_intervals != self.current_intervals:
+            logger.info(
+                f"Rate limit {usage:.1f}% - switching to {level} mode "
+                f"(discovery: {self.current_intervals[0]}s, monitor: {self.current_intervals[1]}s)"
+            )
+            if self.on_interval_change:
+                self.on_interval_change(*self.current_intervals)
+    
+    def should_check_rate_limit(self) -> bool:
+        """Check if it's time to query rate limit status."""
+        now = time.time()
+        if now - self._last_check_time >= self._check_interval:
+            self._last_check_time = now
+            return True
+        return False
+    
+    @property
+    def discovery_interval(self) -> int:
+        """Current discovery interval in seconds."""
+        return self.current_intervals[0]
+    
+    @property
+    def monitor_interval(self) -> int:
+        """Current monitor interval in seconds."""
+        return self.current_intervals[1]
+    
+    def get_status_message(self) -> str:
+        """Get human-readable rate limit status."""
+        rl = self.rate_limit
+        return (
+            f"API Rate Limit: {rl.remaining}/{rl.limit} "
+            f"({rl.usage_percent:.1f}% used, resets in {rl.seconds_until_reset}s)"
+        )
 
 
 class GitHubClientError(Exception):
@@ -89,7 +243,7 @@ class GitHubClient:
     """
     Client for interacting with GitHub Actions via gh CLI (using GitHub API).
     
-    Implements exponential backoff for transient errors.
+    Implements exponential backoff for transient errors and adaptive rate limiting.
     """
     
     def __init__(self, github_token: str, github_username: str, test_mode: bool = False):
@@ -105,10 +259,32 @@ class GitHubClient:
         self.github_username = github_username
         self.test_mode = test_mode
         self.backoff = ExponentialBackoff(initial=1.0, maximum=60.0, multiplier=2.0)
+        self.rate_limiter = AdaptiveRateLimiter()
         
         # Set environment for gh CLI
         self._env = os.environ.copy()
         self._env["GH_TOKEN"] = github_token
+    
+    async def check_rate_limit(self) -> RateLimitInfo:
+        """
+        Check current GitHub API rate limit status.
+        
+        Returns:
+            RateLimitInfo with current usage
+        """
+        if self.test_mode:
+            return self.rate_limiter.rate_limit
+        
+        try:
+            args = ["gh", "api", "rate_limit"]
+            result = await self._execute_command(args, max_retries=1)
+            data = json.loads(result)
+            self.rate_limiter.update_from_api_response(data)
+            logger.debug(self.rate_limiter.get_status_message())
+        except Exception as e:
+            logger.warning(f"Failed to check rate limit: {e}")
+        
+        return self.rate_limiter.rate_limit
     
     async def list_in_progress_runs(self, repo: str) -> List[WorkflowRun]:
         """
@@ -389,7 +565,7 @@ class GitHubClient:
                            conclusion="success" if progress >= 2 else None),
                 WorkflowJob(job_id=13, name="track (0, レキ FX)", status="completed" if progress >= 3 else ("in_progress" if progress >= 2 else "queued"),
                            conclusion="success" if progress >= 3 else None),
-                WorkflowJob(job_id=14, name="track (1, 商品A)", status="completed" if progress >= 3 else "queued",
+                WorkflowJob(job_id=14, name="track (1, Product A)", status="completed" if progress >= 3 else "queued",
                            conclusion="success" if progress >= 3 else None),
             ]
         

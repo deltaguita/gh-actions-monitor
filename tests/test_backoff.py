@@ -2,7 +2,7 @@
 Exponential backoff tests for GitHub Actions Telegram Bot.
 
 Feature: gh-actions-telegram-bot
-Property 12: 指數退避計算
+Property 12: Exponential backoff calculation
 """
 import pytest
 from hypothesis import given, strategies as st, settings
@@ -92,7 +92,7 @@ class TestExponentialBackoffUnit:
 class TestExponentialBackoffProperties:
     """Property-based tests for ExponentialBackoff."""
     
-    # Feature: gh-actions-telegram-bot, Property 12: 指數退避計算
+    # Feature: gh-actions-telegram-bot, Property 12: Exponential backoff calculation
     @given(
         attempt=st.integers(min_value=0, max_value=20),
         initial=st.floats(min_value=0.1, max_value=10.0, allow_nan=False, allow_infinity=False),
@@ -102,8 +102,8 @@ class TestExponentialBackoffProperties:
     @settings(max_examples=100)
     def test_exponential_backoff_calculation(self, attempt, initial, maximum, multiplier):
         """
-        Property 12: 指數退避計算
-        對於任何連續錯誤次數 n，退避時間應該等於 min(initial * multiplier^n, maximum)。
+        Property 12: Exponential backoff calculation
+        For any consecutive error count n, backoff time should equal min(initial * multiplier^n, maximum).
         Validates: Requirements 6.1, 6.2
         """
         backoff = ExponentialBackoff(initial=initial, maximum=maximum, multiplier=multiplier)
@@ -122,7 +122,7 @@ class TestExponentialBackoffProperties:
     def test_delay_never_exceeds_maximum(self, initial, maximum, multiplier):
         """
         Property: Delay never exceeds maximum
-        對於任何配置，退避時間永遠不應超過 maximum。
+        For any configuration, backoff time should never exceed maximum.
         Validates: Requirements 6.1, 6.2
         """
         backoff = ExponentialBackoff(initial=initial, maximum=maximum, multiplier=multiplier)
@@ -142,7 +142,7 @@ class TestExponentialBackoffProperties:
     def test_reset_returns_to_initial(self, initial, maximum, multiplier, num_calls):
         """
         Property: Reset returns to initial state
-        對於任何配置，reset() 後第一次 next_delay() 應該返回 initial。
+        For any configuration, after reset() the first next_delay() should return initial.
         Validates: Requirements 6.1, 6.2
         """
         backoff = ExponentialBackoff(initial=initial, maximum=maximum, multiplier=multiplier)
@@ -166,7 +166,7 @@ class TestExponentialBackoffProperties:
     def test_delays_are_monotonically_increasing(self, initial, maximum, multiplier):
         """
         Property: Delays are monotonically increasing (until capped)
-        對於任何配置，連續的退避時間應該是單調遞增的（直到達到 maximum）。
+        For any configuration, consecutive backoff times should be monotonically increasing (until reaching maximum).
         Validates: Requirements 6.1, 6.2
         """
         backoff = ExponentialBackoff(initial=initial, maximum=maximum, multiplier=multiplier)
